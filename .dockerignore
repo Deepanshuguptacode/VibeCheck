@@ -1,0 +1,10 @@
+ds-service/.env
+ds-service/__pycache__/
+ds-service/**/__pycache__/
+server/.env
+server/node_modules/
+client/node_modules/
+client/dist/
+node_modules/
+.env
+*.pyc

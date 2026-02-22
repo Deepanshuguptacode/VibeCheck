@@ -1,0 +1,16 @@
+﻿C:\Users\deepa\AppData\Local\Programs\Python\Python313\python.exe : INFO:     
+Started server process [19332]
+At line:1 char:73
++ ... NG="utf-8"; C:\Users\deepa\AppData\Local\Programs\Python\Python313\py ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (INFO:     Started server process  
+   [19332]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+[DS] VibeCheck DS Service starting...
+Γ£à APScheduler started (nightly: 11:30 PM IST, weekly: Sun 8 AM IST)
+[DS] DS Service ready
+INFO:     127.0.0.1:61212 - "GET /health HTTP/1.1" 200 OK

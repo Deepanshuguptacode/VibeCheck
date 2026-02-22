@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - '5000:5000'
+    env_file:
+      - server/.env
+    environment:
+      - NODE_ENV=production
+      - DS_SERVICE_URL=http://ds-service:8000
+    depends_on:
+      - ds-service
+    restart: unless-stopped
+
+  ds-service:
+    build:
+      context: .
+      dockerfile: ds-service/Dockerfile
+    ports:
+      - '8000:8000'
+    env_file:
+      - ds-service/.env
+    environment:
+      - MAIN_API_URL=http://server:5000
+    restart: unless-stopped
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    ports:
+      - '3000:80'
+    depends_on:
+      - server
+    restart: unless-stopped

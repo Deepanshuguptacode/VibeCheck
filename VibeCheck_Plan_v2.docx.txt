@@ -1,0 +1,850 @@
+﻿VibeCheck — Implementation Plan v2.0MERN + Gemini 2.5 + Vector DB + Data Science
+
+
+VibeCheck
+The Ultimate College Wingman
+AI-Powered Mental Health & Psychological Support System for Indian Higher Education
+
+
+AI Engine
+	Google Gemini 2.5
+	Backend
+	Node.js + Express.js
+	Database
+	MongoDB + Vector DB
+	Frontend
+	React.js Dashboard
+	Channel
+	Telegram Bot + Web
+	Data Science
+	Python + Scikit-learn + Pandas
+	
+
+"Not a counselor. Not a robot. Just a friend who talks your vibe."
+________________
+
+
+1. Executive Summary
+VibeCheck is a proactive, AI-powered mental health support system disguised as a casual college buddy on Telegram. It talks to students like a peer — not a clinician — sending memes, tracking exam schedules, and checking in on sleep habits. Beneath this friendly exterior lies a powerful analytical engine designed to detect early warning signs of stress, anxiety, and depression through natural conversation patterns.
+
+
+The system combines the MERN stack for its web infrastructure, Google Gemini 2.5 as its generative intelligence backbone (with function calling to execute real actions), a Vector Database for semantic memory, a Data Science layer for behavioral pattern analysis, and Telegram as the primary student-facing channel. Together, these create a stigma-free, always-available mental health companion that feels like texting a friend rather than visiting a counselor.
+
+
+🎯  What Makes VibeCheck Different from Standard Mental Health Apps
+→  Anti-Clinical Persona: Uses Hinglish slang, memes, and relatable references — never clinical terminology.
+→  Proactive by Design: Initiates conversations based on patterns, not just when students reach out.
+→  India-First Intelligence: Understands DBMS exams, placement anxiety, hostel life, and family pressure.
+→  Stealth Detection: Monitors mood through casual chat — the student never feels "analyzed".
+→  Institutional Dashboard: Anonymized, aggregated insights for welfare offices — not individual surveillance.
+→  Crisis-to-Human Bridge: Seamlessly escalates to human counselors when AI detects genuine crisis.
+	________________
+
+
+2. System Architecture Overview
+VibeCheck is structured as four interconnected layers. Each layer has a distinct responsibility, and they communicate via well-defined APIs and event queues. The design prioritizes privacy, scalability, and the ability to swap components (e.g., change LLM models or vector DB providers) without rebuilding the entire system.
+
+
+2.1  The Four Layers
+Layer
+	Components
+	Primary Role
+	Conversation Layer
+	Telegram Bot API + node-telegram-bot-api
+	Student-facing interface — sends/receives messages, media, inline keyboards
+	Intelligence Layer
+	Google Gemini 2.5 Pro/Flash + Function Calling
+	Generates responses, classifies mood, executes interventions via tools
+	Data Layer
+	MongoDB Atlas + Pinecone/Weaviate (Vector DB) + Redis
+	Stores profiles, messages, embeddings, and session state
+	Analytics Layer
+	Python Data Science Stack + Admin React Dashboard
+	Pattern detection, risk scoring, institutional insights
+	
+
+2.2  Request Flow — How a Single Message Travels
+When a student sends a message to VibeCheck on Telegram, it travels through the following pipeline in under 2 seconds for a normal response:
+
+
+Step
+	Component
+	What Happens
+	①
+	Telegram Webhook
+	Telegram pushes the message to the Express.js webhook endpoint via HTTPS POST.
+	②
+	Auth & Rate Limiter
+	JWT middleware validates the request. Rate limiter prevents abuse. Message is sanitized.
+	③
+	Crisis Middleware
+	FIRST — scans for high-risk keywords before anything else. If matched, bypasses AI and fires crisis response instantly.
+	④
+	Flow Engine
+	Checks if user has an active flow (Exam, Movie, Friends, Late Night). Routes message to the correct flow handler.
+	⑤
+	Gemini 2.5 API Call
+	Sends conversation history + user context + system prompt to Gemini. Gemini decides: generate a reply OR call a function.
+	⑥
+	Function Execution
+	If Gemini calls a tool (e.g., get_exam_schedule, log_mood, fetch_meme), the server executes it and returns the result to Gemini.
+	⑦
+	Vector DB Lookup
+	For personalized responses, the user's message is embedded and similar past conversations are retrieved as context.
+	⑧
+	Sentiment Pipeline
+	In the background (async), Gemini classifies sentiment and intent. Results saved to MongoDB and feed the DS layer.
+	⑨
+	Response Delivery
+	Final reply sent back to student via Telegram Bot API. May include text, a photo (meme), or inline buttons.
+	⑩
+	MongoDB Write
+	Message, sentiment metadata, and any flow state changes are persisted to the database for future analysis.
+	________________
+
+
+3. Full Technology Stack
+3.1  Frontend — React Admin Dashboard
+Framework
+	React 18 with Vite — fast development, optimized production builds.
+	UI & Styling
+	Tailwind CSS + shadcn/ui — clean, professional institutional dashboard aesthetic.
+	State Management
+	Zustand — lightweight global state for alerts, filters, and user sessions.
+	Data Visualization
+	Recharts — mood trend lines, stress heatmaps, flow distribution pie charts, crisis timelines.
+	Real-Time Alerts
+	Socket.IO client — live crisis alert notifications on the admin panel without page refresh.
+	Authentication
+	JWT-based admin login with httpOnly cookies. Role-based access: Welfare Officer vs Counselor.
+	API Layer
+	Axios with request interceptors for token renewal and global error handling.
+	
+
+3.2  Backend — Node.js / Express.js
+Runtime
+	Node.js 20 LTS — non-blocking I/O handles high volumes of concurrent Telegram webhooks efficiently.
+	Framework
+	Express.js 4 — modular router architecture with clearly separated route, controller, and service layers.
+	Telegram Integration
+	node-telegram-bot-api — manages webhook registration, message parsing, photo sends, and inline keyboards.
+	Task Scheduling
+	node-cron — powers proactive check-ins, nightly pattern analysis jobs, and weekly report generation.
+	Session Cache
+	Redis (Upstash) — stores active flow state per user; auto-expires after 24 hours of inactivity.
+	Security
+	Helmet.js, express-rate-limit, Zod input validation, bcrypt for admin passwords.
+	Real-Time
+	Socket.IO server — emits crisis events to connected admin dashboard clients instantly.
+	Testing
+	Jest + Supertest for unit and API integration tests; 80%+ coverage target.
+	
+
+3.3  Database — MongoDB Atlas
+Primary Store
+	MongoDB Atlas M10 cluster — flexible document schema accommodates varied conversation structures.
+	ODM
+	Mongoose 8 — schema definitions, virtual fields, and pre/post save hooks for mood score auto-calculation.
+	Search
+	MongoDB Atlas Search (Lucene under the hood) — full-text search across conversation logs for keyword audit.
+	Encryption
+	Client-Side Field Level Encryption (CSFLE) for all PII fields. Data encrypted before it leaves the application.
+	Backups
+	Automated daily snapshots with 7-day point-in-time recovery via Atlas built-in backup.
+	
+
+3.4  AI Engine — Google Gemini 2.5
+Gemini 2.5 represents a significant upgrade over previous generations, featuring a 1M-token context window (enough to send an entire semester of conversations), native multimodal understanding, and a dramatically improved reasoning engine called "thinking mode." VibeCheck uses two Gemini 2.5 variants with distinct roles:
+
+
+Gemini 2.5 Flash
+	Primary conversational model. Handles every student message in real-time. Fast, cost-efficient, and excellent at following the Hinglish persona prompt. Powers the 4 flows and function calling.
+	Gemini 2.5 Pro
+	Reserved for heavy analytical tasks: weekly behavioral pattern synthesis, crisis risk scoring, and institutional summary report generation. Its "thinking" capability makes it significantly better at nuanced mental health reasoning.
+	Context Strategy
+	Each Gemini call includes: a dynamic system prompt (persona + user context), the last 15 turns of conversation, the user's current mood trajectory, the active flow state, and function definitions.
+	Embedding Model
+	Gemini text-embedding-004 — generates 768-dimensional dense vectors for every student message. These are stored in the Vector DB for semantic retrieval.
+	Safety Settings
+	Tuned specifically for mental health context: BLOCK_NONE on self-harm categories (so students can discuss their feelings freely) while BLOCK_ONLY_HIGH on dangerous content.
+	
+
+3.5  Data Science Stack (Python Layer)
+Runtime
+	Python 3.11 — runs as a separate microservice, communicating with the Node backend via REST API.
+	Core Libraries
+	Pandas (data wrangling), NumPy (numerical ops), Scikit-learn (ML models), SciPy (statistical tests).
+	Visualization
+	Matplotlib + Seaborn — used internally to generate chart images sent to the admin dashboard API.
+	NLP Utilities
+	NLTK + spaCy — supplementary text processing for the DS layer (not the main NLP, which is Gemini).
+	Scheduling
+	APScheduler — triggers nightly and weekly batch analysis jobs within the Python service.
+	API Framework
+	FastAPI — exposes Python analytics endpoints to the Node backend (e.g., /risk-score, /cohort-analysis).
+	________________
+
+
+4. Vector Database Integration — Is It a Good Idea?
+A Vector Database stores data not as rows and columns, but as high-dimensional numerical vectors (embeddings). These embeddings capture the semantic meaning of text. When you search a vector DB, you are not looking for exact keyword matches — you are finding content that means something similar. This section honestly evaluates whether this technology is a net benefit for VibeCheck.
+
+
+4.1  The Honest Verdict
+
+
+✅  YES — Vector DB Is a Good Idea for VibeCheck
+With caveats. It unlocks capabilities that MongoDB alone cannot provide, but must be used for the right features only.
+	
+
+4.2  What Problems Does It Solve That MongoDB Cannot?
+MongoDB excels at exact queries ("find all messages from user X after date Y"). It cannot answer questions like "find past conversations where this student expressed similar hopelessness to what they are expressing right now." That semantic similarity search is precisely what a vector DB does — and it is a genuinely valuable capability for VibeCheck.
+
+
+Capability
+	MongoDB Atlas (Without Vector DB)
+	Pinecone / Weaviate (Vector DB)
+	Exact keyword search
+	✅ Excellent
+	⚠️ Not its purpose
+	Semantic similarity search
+	❌ Not possible
+	✅ Core feature
+	Find "similar moods" from history
+	❌ Cannot do this
+	✅ Native support
+	Full user profile queries
+	✅ Excellent
+	⚠️ Requires duplication
+	Time-series mood tracking
+	✅ Excellent
+	❌ Not designed for this
+	Personalized memory retrieval
+	❌ Keyword only
+	✅ Meaning-based retrieval
+	Cost for 10K users
+	~₹4,000/month
+	~₹2,500/month (additional)
+	
+
+4.3  Concrete Use Cases in VibeCheck — Where Vector DB Wins
+
+
+Use Case 1: Emotional Memory Retrieval
+When a student says "I feel like nothing matters," Gemini embeds this message into a vector. The system then queries the vector DB for the top 5 semantically similar past messages from that student. If similar hopelessness appeared 3 weeks ago, and the student recovered after watching a comedy clip, Gemini receives this as context and can say: "Hey, last time you felt like this, that Zakir Khan clip actually helped — want me to find something similar?" This is genuine, personalized empathy that feels like the bot actually remembers.
+
+
+Use Case 2: Pattern Clustering Across Students (Anonymized)
+At the institutional level, the Data Science layer clusters student message embeddings to find cohorts experiencing similar stress patterns — without ever reading individual conversations. This reveals: "40% of second-year students are currently in a cluster associated with pre-placement anxiety" — actionable insight the welfare office can act on proactively.
+
+
+Use Case 3: Intervention Effectiveness Matching
+When the system needs to suggest an intervention, it searches the vector DB for past instances where students with similar emotional profiles received different interventions, and filters for the ones that resulted in positive mood trajectory. The bot then recommends the statistically best-performing intervention for that emotional state — essentially learning what works without traditional supervised ML.
+
+
+Use Case 4: Intelligent FAQ and Resource Retrieval
+Mental health resources, helpline descriptions, and coping strategy guides are embedded and stored in the vector DB. When a student asks an ambiguous question like "what do I do when everything feels too much," the system retrieves the 3 most semantically relevant resources — far better than keyword search which would fail on such a question.
+
+
+4.4  Where Vector DB Is NOT a Good Fit in VibeCheck
+
+
+⚠️  Do Not Overuse the Vector DB — These Tasks Belong in MongoDB
+→  Storing user profiles, exam schedules, sleep logs — standard structured data with no semantic search need.
+→  Crisis alert records, counselor assignments — relational queries ("all open critical alerts") need MongoDB.
+→  Flow state management — Redis is better (sub-millisecond, auto-expiry, built for ephemeral state).
+→  Admin authentication, role management — standard relational patterns; vector search adds zero value here.
+→  Time-series mood score retrieval — MongoDB time-series collections are purpose-built for this.
+	
+
+4.5  Recommended Vector DB: Pinecone vs Weaviate
+Pinecone
+	Fully managed, serverless, zero infrastructure overhead. Best for teams who want to focus on the application, not DB ops. Free tier supports 1 index (sufficient for VibeCheck v1). Integrates cleanly with the Node.js backend via REST API. Recommended for the initial build.
+	Weaviate
+	Open-source, self-hostable (can run on Railway), more control over data residency. Better for India-specific data sovereignty requirements. Supports hybrid search (vector + keyword simultaneously). Recommended for production at scale or if data must stay in-country.
+	MongoDB Atlas Vector Search
+	Atlas now supports vector search natively. This is the lowest-complexity option — one fewer external service. Slightly less performant than dedicated vector DBs for high-volume similarity search, but perfectly adequate for VibeCheck's scale. Good "start here" choice.
+	Embedding Model
+	Use Gemini text-embedding-004 to generate all vectors. Dimension: 768. This ensures the embeddings used for storage match exactly those used at query time — critical for accurate similarity results.
+	
+
+🏁  Final Recommendation on Vector DB Strategy
+Phase 1 (MVP): Use MongoDB Atlas Vector Search — zero extra infrastructure, same SDK, good enough performance.
+Phase 2 (Scale): Migrate to Pinecone for student message embeddings when user count exceeds 5,000.
+Always maintain MongoDB as the primary database. Vector DB is a supplementary retrieval layer only.
+Store only embeddings + a reference ID in the vector DB. All actual data stays in MongoDB.
+	________________
+
+
+5. Gemini 2.5 Function Calling — The Action Brain
+Function Calling (also called Tool Use) is one of the most powerful and underutilized capabilities of modern LLMs. Instead of just generating text, the model can decide to call a predefined function — like fetching data, updating a database, sending a notification, or querying an API — based on the conversation context. Gemini 2.5's function calling is more reliable, supports parallel tool calls, and has better reasoning about when to call vs when to just respond.
+
+
+In VibeCheck, this transforms Gemini from a "text generator" into an "agent" — it can take real actions in the world on behalf of the student, not just talk about them. The key principle: Gemini decides WHAT to do; the Node.js server decides HOW to do it.
+
+
+5.1  How Function Calling Works in VibeCheck (Conceptually)
+
+
+🔄  The Function Calling Lifecycle (3 Steps)
+Step 1 — Define Tools: The server registers a list of available functions with their parameters when initializing the Gemini API call. These are like a menu of actions Gemini can order from.
+Step 2 — Gemini Decides: Based on the student's message and conversation context, Gemini either (a) generates a text reply, or (b) returns a structured function call request with filled-in parameters.
+Step 3 — Server Executes + Returns: The Node.js server detects the function call response, runs the actual code, and sends the result back to Gemini. Gemini then uses the result to craft a natural language reply.
+	
+
+5.2  All Gemini Tools Defined in VibeCheck
+The following tools are registered with Gemini. The model autonomously decides which tool to call and when — no hardcoded if/else logic is needed to trigger these actions.
+
+
+Tool Name
+	Parameters Gemini Fills
+	What It Does
+	Triggered When
+	get_user_profile
+	user_id
+	Retrieves student's semester, mood history, active flow, risk level from MongoDB
+	Start of every conversation turn to inject context
+	log_mood_entry
+	user_id, score, label, tags[]
+	Writes a mood data point to the student's history in MongoDB
+	After Gemini classifies the emotional state of a message
+	get_exam_schedule
+	user_id, subject (optional)
+	Fetches upcoming exams from the student's stored schedule
+	When student mentions an exam or uses panic language
+	create_study_plan
+	user_id, subject, topics[], hours_available
+	Calls the Gemini Pro model internally to generate a micro study plan and saves it
+	Exam Flow — when student is in panic mode
+	trigger_flow
+	user_id, flow_name, step
+	Activates or advances one of the 4 intervention flows (movie/friends/exam/latenight)
+	When Gemini determines a pattern-based intervention is needed
+	set_reminder
+	user_id, message, delay_minutes
+	Schedules a Telegram follow-up message via node-cron at the specified delay
+	After study plan, post-exam check-in, sleep nudge
+	fetch_resource
+	query, resource_type
+	Queries the Vector DB for the most semantically relevant coping resource or helpline info
+	When student seeks help, asks what to do, or is in medium-risk state
+	escalate_to_crisis
+	user_id, severity, trigger_detail
+	Creates a CrisisAlert in MongoDB, emits Socket.IO event to admin dashboard, notifies counselor
+	When Gemini detects crisis intent or patterns cross threshold
+	send_meme
+	user_id, topic
+	Calls an internal meme selection service, sends a photo to the student via Telegram Bot API
+	Friends Flow — nudge to share with friends; low-mood intervention
+	get_similar_past_moods
+	user_id, current_embedding, top_k
+	Queries Vector DB for past conversations semantically similar to the current message
+	When personalized empathetic response needs historical context
+	update_risk_level
+	user_id, new_level, reason
+	Updates the student's riskLevel field in MongoDB; triggers admin alerts if level is high or critical
+	After crisis scoring or when 3-tier engine fires
+	generate_weekly_report
+	college_id, week_start_date
+	Calls Gemini 2.5 Pro to synthesize anonymized cohort data into a narrative report for the admin
+	Triggered by weekly cron job, not student conversations
+	
+
+5.3  Why This Architecture Is Powerful
+Traditional chatbot architectures use rigid decision trees: "if user says X, do Y." With Gemini function calling, the model uses reasoning to determine the right action in context — even for novel phrasing or unexpected combinations of signals. A student saying "bhai kal paper hai aur kuch nahi hua, neend bhi nahi aa rahi" in one message triggers Gemini to simultaneously call trigger_flow (exam), log_mood_entry, and potentially set_reminder — all from a single message, because the model understands the multi-dimensional distress being expressed.
+
+
+Parallel Tool Calls
+	Gemini 2.5 supports calling multiple tools simultaneously in a single turn. A message expressing both exam panic and sleep issues can trigger create_study_plan and log_mood_entry in parallel — reducing latency vs sequential calls.
+	No Hardcoded Logic
+	The server does not need hundreds of regex rules to detect every possible way a student might express distress. Gemini's language understanding handles this naturally, with tool calls as the action mechanism.
+	Graceful Degradation
+	If a tool call fails (e.g., MongoDB timeout), the server returns an error result to Gemini. Gemini can still generate a helpful text response and acknowledge the system issue naturally in conversation.
+	Auditability
+	Every function call — what Gemini decided to call, with what parameters, and what result was returned — is logged in MongoDB. This creates a full audit trail for crisis incidents and model behavior review.
+	________________
+
+
+6. Data Science in VibeCheck — The Analytical Brain
+While Gemini handles individual conversations in real-time, the Data Science (DS) layer works in the background — analyzing accumulated data to surface patterns that no single conversation reveals. Think of it as the difference between a friend who listens to you today (Gemini) and a doctor who reviews your health records over months (Data Science). Both are necessary for genuine support.
+
+
+The DS layer runs as a separate Python microservice (FastAPI) on a scheduled basis. It reads from MongoDB, processes the data, and writes risk scores and insights back into MongoDB and the admin dashboard API. It does not interfere with the real-time chat path.
+
+
+6.1  Data Sources Available to the DS Layer
+Message Sentiment Scores
+	Every message has a Gemini-assigned sentiment score (-1.0 to 1.0) and label. Over 30 days, this is a rich time series per user — revealing trends no individual score shows.
+	Message Timestamps
+	The exact time every message was sent. This is the primary input for sleep pattern analysis: consistent 2–4 AM activity is a detectable, actionable signal.
+	Flow Trigger History
+	Which flows were triggered, how many times, and whether the student responded positively. This is training data for intervention effectiveness models.
+	Session Frequency
+	How often the student messages VibeCheck. A sudden drop in engagement from a previously active user is a loneliness/withdrawal signal.
+	Topic Distribution
+	Gemini tags every message with topics (exam, friends, family, sleep, etc.). The weekly topic mix reveals what is dominating a student's mental bandwidth.
+	Escalation History
+	Past crisis alerts, their resolutions, and what patterns preceded them. Used to train and calibrate the predictive risk model.
+	
+
+6.2  Core Data Science Models & Algorithms
+
+
+Model 1: Longitudinal Mood Trend Analyzer
+Input: A student's 30-day sequence of daily mood scores. Processing: A 7-day rolling average smooths noise. Linear regression is applied to detect the slope — whether mood is trending up, down, or flat. A sudden negative slope change (kink point) triggers an alert even if the current score is not yet critical. This catches deteriorating mental health before it becomes a crisis.
+
+
+Algorithm
+	Rolling mean + Linear regression slope + Changepoint detection (PELT algorithm via ruptures library)
+	Output
+	Trend label (improving / stable / declining / rapid decline) + slope value + alert flag
+	Frequency
+	Recalculated every night at 11 PM for all active users
+	Action
+	Declining users get proactive check-in next morning; rapid decline triggers medium risk level update
+	
+
+Model 2: Sleep Pattern Classifier
+Input: A user's message timestamps over the past 14 days. Processing: Extracts the "last message of the night" time as a proxy for sleep time. Clusters bedtimes using K-Means (k=3: healthy / irregular / consistent late). Computes a "late night score" — the proportion of nights with activity past 1 AM weighted by recency. Cross-references with next-day sentiment scores to quantify the mood impact of poor sleep for that specific student.
+
+
+Algorithm
+	Timestamp feature extraction → K-Means clustering (k=3) → recency-weighted late-night proportion
+	Output
+	Sleep pattern label + late_night_score (0–1) + estimated average bedtime
+	Key Insight
+	Detects chronic sleep deprivation that is invisible in conversation content but obvious in timing data
+	Action
+	Feeds into Late Night Flow trigger and the composite risk score
+	
+
+Model 3: Social Isolation Scorer
+Input: Proportion of messages mentioning social topics (friends, hangouts, group, etc.) over a rolling 14-day window. Cross-referenced with session frequency. Processing: An isolation score is derived — declining social topic mentions combined with declining session frequency signals withdrawal. The model also checks if a previously social student has become quiet — context-sensitive detection rather than a static threshold.
+
+
+Algorithm
+	Topic proportion time-series + Pearson correlation with session frequency + baseline comparison
+	Output
+	Isolation score (0–1) + trend direction + baseline deviation flag
+	Key Insight
+	A student who never talked about friends is different from one who talked about them a lot and suddenly stopped
+	Action
+	Feeds Friends Flow trigger and risk score composite
+	
+
+Model 4: Composite Risk Score Engine
+The crown jewel of the DS layer. Combines all individual model outputs into a single risk score (0–100) per student, updated nightly. The score drives the risk level field in MongoDB (low / medium / high / critical), which in turn influences Gemini's response style, crisis engine sensitivity, and admin dashboard alerts.
+
+
+Inputs
+	Mood trend slope (weight: 35%), Late night score (weight: 20%), Isolation score (weight: 20%), Sentiment volatility (weight: 15%), Engagement drop (weight: 10%)
+	Algorithm
+	Weighted linear combination → sigmoid normalization → threshold classification → temporal smoothing (to prevent jitter from day-to-day noise)
+	Calibration
+	Weights were derived from literature on college student mental health risk factors, not arbitrary. Recalibrated quarterly against anonymized crisis outcome data.
+	Output Mapping
+	0–30: Low | 31–55: Medium | 56–80: High | 81–100: Critical
+	
+
+Model 5: Institutional Cohort Analysis (Admin Dashboard)
+Anonymized student embeddings are clustered weekly using DBSCAN (density-based clustering, no need to specify k). Each cluster is labeled by the dominant topics and sentiment within it. The admin dashboard shows: how many students are in each cluster, the cluster's average risk score, and the dominant stressor (exam pressure, social isolation, family concerns, etc.). This allows the welfare office to launch targeted campus-wide interventions — a workshop on sleep hygiene when 200 students are in a poor-sleep cluster during pre-exam week.
+
+
+Algorithm
+	DBSCAN clustering on 768-dim embeddings (PCA reduced to 50 dims first for efficiency)
+	Labeling
+	Gemini 2.5 Pro analyzes a sample of messages from each cluster and generates a human-readable cluster description
+	Privacy
+	No individual message or student identity is exposed. Only cluster-level statistics and the Gemini-generated description.
+	Output
+	Cluster map visualization + dominant stressor per cluster + recommended institutional action
+	
+
+6.3  Data Science Pipeline Architecture
+
+
+📊  Nightly DS Pipeline (Runs at 11:30 PM Daily)
+1. MongoDB Query: Pull all users active in the last 7 days + their message metadata (no raw text — only metadata).
+2. Feature Extraction: Compute mood trend, sleep pattern, isolation score, and engagement metrics per user.
+3. Composite Risk Scoring: Calculate risk score for each user using the weighted model.
+4. MongoDB Write-back: Update riskLevel, trendLabel, and sleepPattern fields in each user document.
+5. Alert Generation: For users whose risk level increased, create a MongoAlert and emit Socket.IO event to admin.
+6. Weekly (Sundays Only): Run DBSCAN cohort clustering + trigger Gemini 2.5 Pro report generation.
+	
+
+6.4  A/B Testing Framework
+The DS layer also powers an internal A/B testing system for intervention effectiveness. When multiple intervention strategies exist for a flow (e.g., two versions of the Exam Flow prompt), students are randomly assigned to treatment groups. The DS layer tracks post-intervention mood trajectories for each group and uses a two-sample t-test to determine statistical significance. The winning strategy is then set as the default. This makes VibeCheck a self-improving system over time.
+________________
+
+
+7. The Four Intervention Flows
+The 4 Flows are the heart of VibeCheck's behavioral intervention model. Each flow is a structured micro-intervention — triggered when the Gemini + Data Science layer detects a specific well-being pattern. Flows are non-intrusive: they feel like natural conversation, not a clinical protocol.
+
+
+Each flow is implemented as a state machine managed in the Node.js backend. Gemini's trigger_flow tool call activates a flow; subsequent messages within that flow are routed to flow-specific prompt templates that guide the conversation toward a positive resolution.
+
+
+7.1  Movie Flow — Detecting & Addressing Anhedonia
+🎬  Movie Flow — Signal: Loss of Interest
+Trigger: Gemini detects "boredom" or flat affect across 2+ messages, or isolation score crosses threshold.
+Step 1: Bot casually asks "Kuch dekh raha hai lately? Ya sab boring lag raha hai?" — normalizes the feeling.
+Step 2: If student confirms nothing feels interesting → anhedonia flag set. Bot does NOT recommend a full movie (overwhelming).
+Step 3: Suggests a single 8-minute comedy clip — achievable, low commitment, dopamine nudge.
+Step 4 (Next day): "Dekha clip? Kaisa laga?" — response tracked as positive/neutral/negative outcome.
+DS Insight Used: Student's preferred genre and past positive response to content types (from Vector DB retrieval).
+	
+
+7.2  Friends Flow — Combating Social Isolation
+👥  Friends Flow — Signal: Social Withdrawal
+Trigger: DS isolation score > 0.65 OR student explicitly mentions loneliness/no one to talk to.
+Step 1: "Yaar, bata group mein kya scene hai? Sab changa?" — indirect probe, not accusatory.
+Step 2: Gemini evaluates response. Confirmed isolation → risk level upgraded to medium.
+Step 3: Bot sends a meme via send_meme tool call and says "bhai send kar isko apne dost ko — just for fun!"
+Key Insight: Creates a social touchpoint without pressure. The student reaches out to a friend without it feeling therapeutic.
+Escalation: 7+ days of isolation + declining mood → automatically escalates to crisis engine review.
+	
+
+7.3  Exam Flow — Academic Panic to Action
+📚  Exam Flow — Signal: Academic Panic
+Trigger: Gemini detects exam topic + panic intent. Gemini calls get_exam_schedule and create_study_plan tools.
+Step 1: "DBMS kal hai?? okay okay, ruk — saans le pehle. Bata konsa topic baccha hai?"
+Step 2: Student lists weak topics → fed to Gemini 2.5 Pro via create_study_plan tool → returns micro-topics by priority.
+Step 3: Bot sends a clean, scannable study plan as a formatted Telegram message (no PDF, no links — instant, readable).
+Step 4: set_reminder tool call schedules a check-in 2 hours later: "Joins complete hua?"
+Step 5: Post-exam: "Kaisa gaya??" — outcome data feeds DS layer for future exam intervention improvement.
+	
+
+7.4  Late Night Flow — Sleep Hygiene Intervention
+🌙  Late Night Flow — Signal: Chronic Sleep Deprivation
+Trigger: Message timestamp 1:00–4:00 AM on 2+ consecutive nights (DS Sleep Pattern Classifier fires).
+Step 1: "Aye! Tu bhi 2 baje jaag raha hai? Kya chal raha hai?" — zero judgment, peer tone.
+Step 2: Gemini classifies sub-intent: studying / anxious / entertainment / genuine insomnia.
+Step 3a (Studying): Praise the grind + suggest a 25-min Pomodoro wrap-up. set_reminder for a sleep nudge.
+Step 3b (Anxious): Pivot to empathetic probe, potentially trigger Friends Flow.
+Step 3c (Insomnia): Soft resources shared + medium risk flag set + counselor notified if pattern continues.
+After 4 consecutive late nights: riskLevel → high. Counselor notified via admin dashboard and SMS.
+	________________
+
+
+8. Smart Crisis Detection & Escalation Engine
+The crisis engine is the most safety-critical component of VibeCheck. It operates in three tiers — from millisecond keyword detection to nightly behavioral analysis — providing overlapping layers of protection. The core philosophy: it is better to have a false positive (over-cautious) than a false negative (miss a genuine crisis).
+
+
+8.1  Three-Tier Detection Architecture
+
+
+Tier
+	Mechanism
+	Response Time
+	Tier 1 — Keyword Shield
+	Synchronous regex scan of message before any AI call. Maintained list of high-risk phrases in Hindi, English, Hinglish. Catches explicit crisis statements instantly.
+	< 5 ms
+	Tier 2 — Gemini Crisis Scoring
+	Gemini 2.5 analyzes message with crisis-aware prompt. Returns crisis_score and trigger_detail. Uses the escalate_to_crisis function call if threshold is crossed.
+	500–900 ms
+	Tier 3 — Pattern Analysis
+	DS layer nightly composite risk score. Catches slow-burn deterioration invisible in individual messages — the student who is "fine" each day but trending critically over weeks.
+	Nightly batch
+	
+
+8.2  Escalation Response by Severity
+Severity
+	Bot Response
+	System Action
+	Admin Action
+	Low
+	"Sab theek lagta hai? Agar kabhi baat karni ho toh main hoon yaar 🙂"
+	Logs to MongoDB. Increases check-in frequency.
+	Dashboard log. No notification.
+	Medium
+	Empathetic check-in. Shares Vandrevala/iCall helpline naturally in conversation.
+	Creates CrisisAlert. Sets riskLevel = medium. Increases DS monitoring.
+	Yellow alert on dashboard. Counselor can review.
+	High
+	"Tu theek hai? Sach mein bata — koi nahi sunta toh main hoon." + resources.
+	CrisisAlert created. Socket.IO event to admin. update_risk_level tool called.
+	Orange alert. Counselor SMS notification sent.
+	Critical
+	Immediate: helpline numbers + "Koi hai abhi saath mein?" + "Please reply."
+	All above + auto-calls counselor API endpoint if integrated. Pauses all non-crisis flows.
+	Red alert with sound. Counselor must acknowledge within 10 minutes.
+	
+
+8.3  Privacy Architecture in Crisis Context
+VibeCheck faces a genuine tension: anonymity builds trust, but crisis escalation requires identity. The system resolves this as follows: during a detected crisis, the bot first asks for the student's consent to connect them with a human counselor. The student controls whether their identity is disclosed. The admin dashboard always shows only anonymized tokens — never names. The counselor receives contact only if the student explicitly consents or if the crisis is assessed as life-threatening.
+________________
+
+
+9. Data Architecture — MongoDB Collections
+All collections are designed with privacy-by-default. No collection contains both personally identifiable information and sensitive mental health data simultaneously — these are separated by design.
+
+
+9.1  Core Collections
+Collection
+	Key Fields
+	Purpose
+	users
+	anonymizedId, college, semester, preferredLang, riskLevel, trendLabel, sleepPattern, lastActive, consentGiven, flowState
+	Master profile per student. No raw name/Telegram ID stored — only hashed anonymizedId.
+	messages
+	userId (ref), direction, encryptedText, sentimentScore, sentimentLabel, intent, topics[], flowTriggered, timestamp
+	Every message with Gemini-assigned metadata. Text is encrypted. Used by DS layer for analysis.
+	moodHistory
+	userId (ref), date, score, label, trigger, source (gemini/ds-layer)
+	Daily mood data points. Time-series collection, 30-day rolling window kept hot, older archived.
+	flowStates
+	userId (ref), flowName, currentStep, startedAt, outcome, interventionData
+	Tracks active and historical flow activations. Used by A/B testing framework.
+	crisisAlerts
+	anonymizedToken, severity, triggerType, triggerDetail, status, counselorId, resolvedAt
+	Crisis events only. Deliberately decoupled from users collection for privacy.
+	institutionInsights
+	collegeId, weekOf, clusterCount, clusters[], avgRiskScore, dominantStressors[], reportText
+	Weekly anonymized cohort data for admin dashboard. Generated by DS + Gemini 2.5 Pro.
+	toolCallLogs
+	sessionId, toolName, parameters, result, latencyMs, timestamp
+	Audit log of all Gemini function calls. Critical for crisis incident review and model debugging.
+	
+
+9.2  Vector Database Schema (Pinecone / MongoDB Atlas Vector Search)
+Index: student-messages
+	Vectors: Gemini text-embedding-004 (768 dims). Metadata: {userId, timestamp, moodLabel, topic[]}. Used for emotional memory retrieval.
+	Index: resources
+	Vectors: Embedded mental health resources, coping guides, helpline descriptions. Metadata: {resourceType, language, tags[]}. Used by fetch_resource tool call.
+	Index: past-interventions
+	Vectors: Embedded intervention outcomes. Metadata: {flowName, interventionType, preRiskScore, postRiskScore, daysDelta}. Used for effectiveness matching.
+	________________
+
+
+10. REST API Design
+10.1  Telegram Webhook & Core Routes
+Method + Endpoint
+	Auth
+	Purpose
+	POST /webhook/telegram
+	Telegram secret token
+	Entry point for all student messages. Routes to message processing pipeline.
+	POST /api/v1/users/onboard
+	Internal
+	Creates anonymized user profile on first /start command. Stores consent.
+	GET /api/v1/users/:id/profile
+	Admin JWT
+	Returns anonymized profile for a user (risk level, flow state, trend — no PII).
+	GET /api/v1/users/:id/mood-history
+	Admin JWT
+	Returns 30-day mood timeline for dashboard rendering.
+	POST /api/v1/exams/schedule
+	Bot session
+	Student uploads exam schedule — parsed by Gemini, stored in MongoDB.
+	GET /api/v1/admin/insights
+	Admin JWT
+	Returns anonymized weekly cohort insights for the institution dashboard.
+	GET /api/v1/admin/crisis-alerts
+	Admin JWT
+	Paginated list of open crisis alerts with severity and status filters.
+	PATCH /api/v1/crisis/:id/resolve
+	Counselor JWT
+	Marks a crisis alert as resolved with resolution notes.
+	POST /api/v1/admin/login
+	None
+	Admin authentication — returns JWT access token (15 min) + refresh token.
+	GET /api/v1/ds/risk-scores
+	Internal (DS service)
+	DS Python service reads this to get users needing analysis.
+	POST /api/v1/ds/write-scores
+	Internal (DS service)
+	DS Python service writes computed risk scores back to MongoDB via Node API.
+	________________
+
+
+11. Implementation Roadmap — 12 Weeks
+
+
+Phase
+	Duration
+	What Gets Built
+	Milestone
+	Phase 1 — Foundation
+	Weeks 1–3
+	Node.js + Express scaffold. MongoDB Atlas connection + Mongoose schemas. Telegram bot — echo test. Gemini 2.5 Flash basic integration. Redis session setup. Admin auth (JWT). Unit test framework.
+	End-to-end message flows through the full pipeline with basic Gemini responses.
+	Phase 2 — AI Flows
+	Weeks 4–6
+	All 4 Gemini function/tools defined and integrated. Flow Engine state machine (Movie, Friends, Exam, Late Night). Vector DB setup (MongoDB Atlas Vector Search). Embedding pipeline for messages. Basic sentiment logging.
+	All 4 flows working end-to-end with function calling. Embeddings stored in vector DB.
+	Phase 3 — DS Layer
+	Weeks 7–8
+	Python FastAPI DS microservice. Mood trend, sleep pattern, isolation scorer, composite risk engine. Nightly cron job. DS → Node API write-back. A/B testing framework scaffold.
+	Risk scores updating nightly. Admin dashboard showing meaningful risk data.
+	Phase 4 — Dashboard
+	Weeks 9–10
+	React admin dashboard — overview, crisis alerts, mood trends, cohort clusters, weekly report. Socket.IO real-time alerts. Gemini 2.5 Pro weekly report generation. PDF export.
+	Counselors can monitor, receive alerts, and read AI-generated weekly welfare reports.
+	Phase 5 — Harden & Pilot
+	Weeks 11–12
+	Security audit. Load testing. Multilingual (Hindi/Hinglish) prompt tuning. Soft launch with 50–100 volunteer students. Sentry monitoring. Bug fixes from real usage. IRB/ethics clearance documentation.
+	Live pilot. Real students using VibeCheck daily. Baseline metrics collected.
+	________________
+
+
+12. Project Structure
+vibecheck/ (root)
+	Monorepo containing all services. docker-compose.yml for local development.
+	server/ (Node.js)
+	config/ (db, redis, gemini init), models/ (Mongoose schemas), services/ (gemini, flow, crisis, vector, ds-client), routes/, middleware/, jobs/ (cron), app.js
+	ds-service/ (Python)
+	models/ (trend, sleep, isolation, risk-scorer, cohort), api/ (FastAPI routes), jobs/ (APScheduler tasks), utils/ (feature extraction, stats), main.py
+	client/ (React)
+	pages/ (Dashboard, CrisisAlerts, Analytics, Reports, Settings), components/ (charts, alert cards, modals), store/ (Zustand), services/ (axios), App.jsx
+	.github/workflows/
+	test.yml (Jest + Pytest on PR), deploy.yml (Railway + Vercel auto-deploy on main merge)
+	docs/
+	Architecture diagrams, API documentation, ethics clearance template, IRB template for college pilot approval
+	________________
+
+
+13. Security, Privacy & Ethics
+13.1  Data Security
+Encryption at Rest
+	MongoDB CSFLE encrypts all sensitive fields (message text, user identifiers) before storage. Keys managed via MongoDB Atlas Key Management Service.
+	Encryption in Transit
+	TLS 1.3 enforced on all API endpoints. HSTS headers on admin dashboard. Telegram webhook uses secret token validation.
+	Identity Anonymization
+	Telegram User IDs are SHA-256 hashed with an application-level salt before any database write. The original ID is never stored.
+	Session Security
+	JWT access tokens expire in 15 minutes. Refresh tokens rotate on use (refresh token rotation). Redis sessions auto-expire after 24 hours.
+	Admin Access Control
+	Role-based: Welfare Officer (read only) vs Counselor (can resolve alerts) vs Super Admin (config changes). All actions logged.
+	
+
+13.2  Ethical Principles
+* VibeCheck never diagnoses. It flags patterns and escalates. All clinical decisions are human-made.
+* Informed consent is captured at onboarding. Students understand what data is collected and why. No data collection without explicit acceptance.
+* Students can delete all their data at any time via a /deletedata command. Deletion is immediate and complete (MongoDB + Vector DB).
+* Crisis escalation to a human counselor requires the student's consent unless the system assesses imminent life risk.
+* The Gemini 2.5 prompts are reviewed quarterly by a licensed mental health professional for safety and accuracy.
+* Institutional admin data is always cohort-level — no individual student data is ever surfaced in the admin dashboard.
+
+
+13.3  Compliance
+Indian IT Act / SPDI Rules
+	Data stored in India-region MongoDB Atlas cluster. Sensitive Personal Data protected per SPDI Rules 2011. Privacy policy published and linked in bot description.
+	UGC Mental Health Framework
+	Design aligned with UGC's guidelines for student mental health services in higher education institutions.
+	Telegram Bot ToS
+	No unsolicited messages beyond opted-in check-ins. Users can /stop at any time. Bot does not scrape or store non-consented data.
+	Gemini API Terms
+	Compliant with Google AI Acceptable Use Policy. Gemini outputs not stored for model retraining. API key never exposed client-side.
+	________________
+
+
+14. Cost Estimation & Scaling Strategy
+14.1  Monthly Infrastructure Cost (1,000 Active Users)
+Service
+	Plan / Tier
+	Est. Cost (INR/month)
+	MongoDB Atlas M10 Cluster
+	10 GB storage, daily backups, CSFLE
+	~₹4,200
+	Railway.app (Node.js backend)
+	512 MB RAM, 1 vCPU, auto-sleep off
+	~₹1,600
+	Railway.app (Python DS service)
+	512 MB RAM, runs nightly batch only
+	~₹800
+	Vercel (React Dashboard)
+	Hobby plan — unlimited deployments
+	₹0 (free)
+	Upstash Redis
+	10,000 cmd/day free tier; scales gracefully
+	₹0 – ₹700
+	Gemini 2.5 Flash (chat)
+	~600K tokens/day at 1,000 users
+	~₹3,200
+	Gemini 2.5 Pro (analysis)
+	Weekly batch + crisis scoring: ~2M tokens/month
+	~₹4,000
+	MongoDB Atlas Vector Search
+	Included in M10 cluster (no extra cost at this scale)
+	₹0
+	Sentry (error tracking)
+	Developer plan — 5K errors/month
+	₹0 (free)
+	Total
+	
+
+	~₹14,000 – ₹16,500/month
+	
+
+14.2  Revenue & Sustainability Model
+SaaS per Institution
+	₹50/student/year. A college with 2,000 students = ₹1,00,000/year. Self-sustaining at ~200 paying students.
+	Break-even Point
+	~350 paying students covers all infrastructure at 1,000 user scale. Highly margin-positive beyond that.
+	Scaling Cost
+	At 10,000 users: upgrade to MongoDB M30 (~₹14,000/month), Railway Pro, Pinecone Starter. Total: ~₹45,000–55,000/month.
+	Grant Potential
+	Eligible for AICTE Innovation Cell, iHub, and DST mental health tech grants in India. Non-profit version viable for government colleges.
+	________________
+
+
+15. Summary — The Complete VibeCheck Intelligence Stack
+
+
+VibeCheck is not a single technology — it is a thoughtfully layered system where each component plays a distinct, irreplaceable role. The table below summarizes the complete intelligence architecture and how each piece contributes to the core mission.
+
+
+Component
+	Technology
+	Role in VibeCheck's Mission
+	Gemini 2.5 Flash
+	Google AI — Generative LLM
+	Speaks like a friend. Generates every student-facing message. Executes function calls to trigger interventions, log moods, and escalate crises.
+	Gemini 2.5 Pro
+	Google AI — Reasoning LLM
+	Thinks deeply. Generates study plans, weekly institutional reports, cohort cluster labels, and nuanced crisis risk scoring.
+	Function / Tool Calling
+	Gemini 2.5 Native Feature
+	Transforms Gemini from a talker into an actor. 12 defined tools let the model take real actions — fetch data, send memes, set reminders, escalate crises.
+	Vector Database
+	MongoDB Atlas Vector Search → Pinecone
+	Gives VibeCheck emotional memory. Finds semantically similar past conversations to personalize empathy. Clusters anonymized cohorts for institutional insights.
+	MongoDB Atlas
+	MongoDB — Document DB
+	The system of record. Stores all profiles, messages, crisis alerts, mood history, and institutional data with encryption-at-rest.
+	Redis
+	Upstash Serverless Redis
+	Lightning-fast session state. Tracks which flow a user is in, rate limit counters, and ephemeral chat context between messages.
+	Data Science Layer
+	Python + Scikit-learn + Pandas + FastAPI
+	The longitudinal analyst. Detects trends over weeks that no single conversation reveals. Drives the composite risk score — the system's most important safety signal.
+	Mood Trend Analysis
+	Rolling Mean + Linear Regression + Changepoint
+	Detects deteriorating mental health before it becomes a crisis by tracking the direction of mood over 30 days.
+	Sleep Pattern Model
+	Timestamp Feature Engineering + K-Means
+	Identifies chronic sleep deprivation from message timing alone — a key mental health predictor invisible to keyword-based systems.
+	Cohort Clustering
+	DBSCAN + PCA + Gemini Labeling
+	Groups students by shared stressors without exposing individuals. Powers actionable institutional-level interventions.
+	The 4 Flows
+	Node.js State Machine + Gemini
+	Movie, Friends, Exam, Late Night flows — proactive, culturally relevant micro-interventions delivered as casual conversation.
+	Crisis Engine
+	3-Tier: Regex + Gemini + DS
+	Three overlapping safety nets ensuring no crisis is missed — from millisecond keyword detection to nightly behavioral pattern analysis.
+	Telegram Bot
+	node-telegram-bot-api
+	Meets students where they already are. Zero download friction. Feels like texting a friend. The distribution channel that makes all of this accessible.
+	Admin Dashboard
+	React + Recharts + Socket.IO
+	Gives welfare officers and counselors the aggregate visibility to run proactive campus mental health programs — without ever compromising student privacy.
+	
+
+
+
+
+
+VibeCheck
+MERN  ·  Gemini 2.5  ·  Function Calling  ·  Vector DB  ·  Data Science
+"Not a counselor. Not a robot. Just a friend who talks your vibe."
+Confidential — For Internal Planning Use OnlyPage

@@ -1,0 +1,70 @@
+﻿python : INFO:     Will watch for changes in these directories: 
+['C:\\VibeCheck\\ds-service']
+    + CategoryInfo          : NotSpecified: (INFO:     Will ...k\\ds-service'] 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [41320] using WatchFiles
+Process SpawnProcess-1:
+Traceback (most recent call last):
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\multiprocess
+ing\process.py", line 313, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\multiprocess
+ing\process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\site-package
+s\uvicorn\_subprocess.py", line 80, in subprocess_started
+    target(sockets=sockets)
+    ~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\site-package
+s\uvicorn\server.py", line 65, in run
+    return asyncio.run(self.serve(sockets=sockets))
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\asyncio\runn
+ers.py", line 195, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\asyncio\runn
+ers.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\asyncio\base
+_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\site-package
+s\uvicorn\server.py", line 69, in serve
+    await self._serve(sockets)
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\site-package
+s\uvicorn\server.py", line 76, in _serve
+    config.load()
+    ~~~~~~~~~~~^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\site-package
+s\uvicorn\config.py", line 434, in load
+    self.loaded_app = import_from_string(self.app)
+                      ~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\site-package
+s\uvicorn\importer.py", line 22, in import_from_string
+    raise exc from None
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\site-package
+s\uvicorn\importer.py", line 19, in import_from_string
+    module = importlib.import_module(module_str)
+  File "C:\Users\deepa\AppData\Local\Programs\Python\Python313\Lib\importlib\__
+init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 1026, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "C:\VibeCheck\ds-service\main.py", line 12, in <module>
+    from jobs.scheduler import start_scheduler, shutdown_scheduler
+  File "C:\VibeCheck\ds-service\jobs\scheduler.py", line 7, in <module>
+    from apscheduler.schedulers.asyncio import AsyncIOScheduler
+ModuleNotFoundError: No module named 'apscheduler'
