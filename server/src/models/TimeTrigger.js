@@ -5,6 +5,7 @@
  */
 
 const mongoose = require('mongoose');
+const timeHelper = require('../utils/timeHelper');
 
 const timeTriggerSchema = new mongoose.Schema(
   {
@@ -25,6 +26,7 @@ const timeTriggerSchema = new mongoose.Schema(
         'exam_prep',          // Exam-day morning motivation
         'custom',             // LLM-decided custom trigger
         'pattern_learned',    // Auto-detected from user's time patterns
+        'rule_engine',        // Created by the proactive rule engine
       ],
       required: true,
     },
@@ -66,7 +68,7 @@ const timeTriggerSchema = new mongoose.Schema(
     },
     createdBy: {
       type: String,
-      enum: ['llm', 'system', 'pattern_engine'],
+      enum: ['llm', 'system', 'pattern_engine', 'rule_engine'],
       default: 'llm',
     },
   },
@@ -82,7 +84,7 @@ timeTriggerSchema.index({ status: 1, triggerAt: 1 });
 timeTriggerSchema.statics.getDueTriggers = async function () {
   return this.find({
     status: 'pending',
-    triggerAt: { $lte: new Date() },
+    triggerAt: { $lte: timeHelper.getCurrentTime() },
   })
     .populate('userId', 'telegramChatId anonymizedId isActive')
     .lean();
@@ -108,7 +110,7 @@ timeTriggerSchema.statics.getUpcoming = async function (userId, limit = 10) {
   return this.find({
     userId,
     status: 'pending',
-    triggerAt: { $gte: new Date() },
+    triggerAt: { $gte: timeHelper.getCurrentTime() },
   })
     .sort({ triggerAt: 1 })
     .limit(limit)

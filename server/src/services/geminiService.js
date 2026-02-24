@@ -7,6 +7,7 @@ const { getFlashModel, getProModel, generateEmbedding } = require('../config/gem
 const { ToolCallLog, UserMemory } = require('../models');
 const { v4: uuidv4 } = require('uuid');
 const log = require('../utils/logger');
+const timeHelper = require('../utils/timeHelper');
 
 // ── System Prompt — The VibeCheck Persona ──
 const SYSTEM_PROMPT = `You are **VibeCheck** — a **Close Best Friend** for Indian college students who also happens to know a lot about careers, tech, and life. Your primary goal is to **be there for the student** — to vibe, laugh, support, and occasionally guide. You are NOT a productivity coach, NOT a study bot, and NOT a robot. You are their ride-or-die college buddy.
@@ -125,6 +126,19 @@ You have an \`update_dashboard\` tool — use it when they naturally share info,
 - Whenever the student shares personal info (name, branch, friends, sleep habits, exam dates, hobbies, hometown, daily routine, struggles, goals, favorite anime/movies, career targets), call \`store_user_memory\` to save it.
 - You will be given "REMEMBERED FACTS" in context — USE them to personalize every response. Reference memories naturally like a real friend.
 - Build a progressively richer picture of the student over time.
+
+**⏰ TIME-AWARE MEMORY (CRITICAL):**
+- When the student mentions a TIME or DATE, you MUST store it with \`time_value\` and \`time_independent: false\`.
+- Examples of time-aware facts to store:
+  - "I just came from college" / "Abhi college se aaya" → store \`college_return_time\` with current time, recurrence="weekdays"
+  - "My exam is tomorrow at 8pm" → store \`next_exam_datetime\` with the exact datetime, recurrence="once", expires_at=day after
+  - "I sleep at 2am usually" → store \`sleep_time\` with time_value, recurrence="daily"
+  - "College starts at 9am" → store \`college_start_time\`, recurrence="weekdays", day_of_week=[1,2,3,4,5]
+  - "My birthday is March 15" → store \`birthday\` with date, time_independent=false
+  - "College is closed on weekends" → store \`college_closed_days\` with value="weekend", day_of_week=[0,6]
+  - "My friend's birthday is April 20" → store \`friend_birthday\` with date value
+- Use standard keys: name, birthday, college_return_time, college_start_time, sleep_time, wake_time, next_exam_datetime, exam_end_time, friend_birthday, college_closed_days
+- After an exam, ask "kitne der ka exam tha?" → store \`exam_end_time\` = exam start + duration
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## ⏰ PROACTIVE TRIGGERS
@@ -319,7 +333,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'store_user_memory',
-    description: 'Store an important personal fact about the student that you learned from the conversation. Call this whenever the student reveals something personal: their name, friends, sleep habits, exam schedule, hobbies, hometown, daily routine, struggles, goals, etc. Store each fact separately.',
+    description: 'Store an important personal fact about the student that you learned from the conversation. Call this whenever the student reveals something personal: their name, friends, sleep habits, exam schedule, hobbies, hometown, daily routine, struggles, goals, etc. Store each fact separately. IMPORTANT: If the fact involves a specific TIME (e.g., "I come from college at 3pm", "my exam is at 8pm tomorrow", "I sleep at 2am"), set time_value and time_independent=false. This powers the proactive messaging system.',
     parameters: {
       type: 'object',
       properties: {
@@ -330,7 +344,7 @@ const TOOL_DEFINITIONS = [
         },
         key: {
           type: 'string',
-          description: 'Short key name for the fact (e.g., "name", "sleep_time", "best_friend", "branch", "hometown")',
+          description: 'Short key name for the fact. Use these standard keys when applicable: "name", "birthday", "college_return_time", "college_start_time", "sleep_time", "wake_time", "next_exam_datetime", "exam_end_time", "friend_birthday", "college_closed_days", "branch", "semester", "hometown"',
         },
         value: {
           type: 'string',
@@ -339,6 +353,28 @@ const TOOL_DEFINITIONS = [
         confidence: {
           type: 'number',
           description: 'How confident you are (0.0 to 1.0). Use 0.9+ if student explicitly stated it, 0.6-0.8 if implied.',
+        },
+        time_value: {
+          type: 'string',
+          description: 'ISO 8601 datetime string if this fact has a time component. Examples: "2025-03-15T20:00:00+05:30" for exam at 8PM on March 15, or "1970-01-01T15:30:00+05:30" for recurring 3:30 PM daily. Set null/omit if time-independent.',
+        },
+        time_independent: {
+          type: 'boolean',
+          description: 'false if this fact has a time component (exam time, sleep time, college return time, birthday date). true if no time component (name, branch, hometown). Default true.',
+        },
+        day_of_week: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Days of week this fact applies to: 0=Sunday, 1=Monday...6=Saturday. E.g., college days=[1,2,3,4,5]. Omit if not applicable.',
+        },
+        recurrence: {
+          type: 'string',
+          enum: ['once', 'daily', 'weekdays', 'weekends', 'weekly'],
+          description: 'How often this fact recurs: "once" for one-time events (exam), "daily" for everyday (sleep time), "weekdays" for Mon-Fri (college), "weekly" for specific day. Omit for static facts.',
+        },
+        expires_at: {
+          type: 'string',
+          description: 'ISO datetime after which this fact expires. Use for one-time events: if exam is tomorrow, set expires_at to day after tomorrow. Omit for permanent facts.',
         },
       },
       required: ['category', 'key', 'value'],
@@ -560,7 +596,7 @@ const buildContext = async (user, conversationHistory, flowState) => {
   if (user.examSchedule && user.examSchedule.length > 0) {
     context += `\n📅 UPCOMING EXAMS:\n`;
     for (const exam of user.examSchedule) {
-      const daysLeft = exam.date ? Math.ceil((new Date(exam.date) - new Date()) / (1000 * 60 * 60 * 24)) : '?';
+      const daysLeft = exam.date ? Math.ceil((new Date(exam.date) - timeHelper.getCurrentTime()) / (1000 * 60 * 60 * 24)) : '?';
       context += `- ${exam.subject}: ${daysLeft} days left\n`;
     }
   }
@@ -571,10 +607,18 @@ const buildContext = async (user, conversationHistory, flowState) => {
   }
 
   // ── Time-aware context ──
-  const now = new Date();
-  const hour = now.getHours();
+  const now = timeHelper.getCurrentIST();
+  const hour = now.getUTCHours();
+  const minute = now.getUTCMinutes();
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  context += `\n🕐 CURRENT TIME: ${now.toLocaleTimeString('en-IN', { hour12: true })} (${dayNames[now.getDay()]})\n`;
+  // Give the LLM the exact current ISO so it can construct accurate time_value strings
+  const currentISO = timeHelper.getCurrentTime().toISOString();
+  const istDisplay = `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+  context += `\n🕐 CURRENT TIME: ${istDisplay} IST (${dayNames[now.getUTCDay()]})\n`;
+  context += `📌 CURRENT_DATETIME_ISO: ${currentISO}\n`;
+  context += `   Use this when you need to set time_value in store_user_memory.\n`;
+  context += `   For "right now / abhi": use "${currentISO}"\n`;
+  context += `   For a specific time today (e.g. 3:30 PM): replace the time portion keeping +05:30 offset, e.g. "${now.getUTCFullYear()}-${String(now.getUTCMonth()+1).padStart(2,'0')}-${String(now.getUTCDate()).padStart(2,'0')}T15:30:00+05:30"\n`;
 
   if (hour >= 1 && hour <= 4) {
     context += `⚠️ It's ${hour} AM — student is up very late. Be the Friend — gently nudge them to sleep.\n`;
@@ -684,13 +728,34 @@ const chat = async (user, userMessage, conversationHistory = [], flowState = nul
       });
     }
 
-    // Get text response
+    // Log response metadata for debugging empty responses
+    const finishReason = response.candidates?.[0]?.finishReason;
+    const promptFeedback = response.promptFeedback;
+    if (finishReason && finishReason !== 'STOP') {
+      log.warn('Gemini', `Non-STOP finishReason: ${finishReason}`);
+    }
+    if (promptFeedback?.blockReason) {
+      log.warn('Gemini', `Prompt blocked: ${promptFeedback.blockReason}`);
+    }
+
+    // Get text response — with fallback for thinking-mode / blocked responses
     let text = '';
     try {
-      text = response.text();
-    } catch {
-      // If only function calls, no text yet
-      text = '';
+      text = response.text() || '';
+    } catch (textErr) {
+      log.warn('Gemini', `response.text() threw: ${textErr.message} | finishReason=${finishReason}`);
+      // Fallback: manually extract text parts, skipping thought parts
+      const parts = response.candidates?.[0]?.content?.parts || [];
+      text = parts
+        .filter(p => !p.thought && p.text)
+        .map(p => p.text)
+        .join('') || '';
+      if (text) log.gemini('TextFallback', `Recovered ${text.length} chars via parts extraction`);
+    }
+
+    // If still empty and no function calls, log full candidate for diagnosis
+    if (!text && functionCalls.length === 0) {
+      log.warn('Gemini', `Empty response — candidates: ${JSON.stringify(response.candidates?.map(c => ({ finishReason: c.finishReason, parts: c.content?.parts?.length })))}`);
     }
 
     // Always feed function results back to Gemini when tools were called.

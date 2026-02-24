@@ -12,6 +12,8 @@ const { User, MoodHistory, Message } = require('../models');
 const { sendMessage } = require('../services/telegramService');
 const { sessionStore } = require('../config/redis');
 const triggerService = require('../services/triggerService');
+const proactiveScheduler = require('../services/proactiveScheduler');
+const ruleGenerationService = require('../services/ruleGenerationService');
 
 let io = null;
 
@@ -55,6 +57,33 @@ const initCronJobs = (socketIO) => {
       await morningCheckIns();
     } catch (error) {
       console.error('❌ Morning check-in error:', error.message);
+    }
+  }, {
+    timezone: 'Asia/Kolkata',
+  });
+
+  // ── Every HOUR: Rule Engine — Proactive Messaging ──
+  cron.schedule('0 * * * *', async () => {
+    try {
+      const result = await proactiveScheduler.evaluateAllUsers();
+      if (result.rulesFired > 0) {
+        console.log(`🤖 Rule Engine: ${result.rulesFired} rules fired for ${result.usersEvaluated} users`);
+      }
+    } catch (error) {
+      console.error('❌ Rule engine evaluation error:', error.message);
+    }
+  }, {
+    timezone: 'Asia/Kolkata',
+  });
+
+  // ── Every day at 2:00 AM: Generate/modify per-user rules via Gemini Pro ──
+  cron.schedule('0 2 * * *', async () => {
+    try {
+      console.log('🧠 Starting daily per-user rule generation...');
+      const result = await ruleGenerationService.generateRulesForAllUsers();
+      console.log(`🧠 Rule generation complete: ${result.usersProcessed || 0} users, +${result.totalAdded || 0} rules`);
+    } catch (error) {
+      console.error('❌ Rule generation cron error:', error.message);
     }
   }, {
     timezone: 'Asia/Kolkata',

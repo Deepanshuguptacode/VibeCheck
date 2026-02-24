@@ -34,6 +34,7 @@ const initGemini = () => {
   ];
 
   // Gemini 2.5 Flash — Primary chat model (fast, cost-efficient)
+  // thinkingBudget:0 disables thinking mode — prevents empty visible text responses in chat
   flashModel = genAI.getGenerativeModel({
     model: 'gemini-2.5-flash',
     safetySettings,
@@ -42,6 +43,9 @@ const initGemini = () => {
       topP: 0.95,
       topK: 40,
       maxOutputTokens: 1024,
+      thinkingConfig: {
+        thinkingBudget: 0,
+      },
     },
   });
 
@@ -53,7 +57,7 @@ const initGemini = () => {
       temperature: 0.4,
       topP: 0.9,
       topK: 30,
-      maxOutputTokens: 4096,
+      maxOutputTokens: 16384,
     },
   });
 

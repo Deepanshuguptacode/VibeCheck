@@ -73,10 +73,35 @@ export const insightsAPI = {
   getUserMemories: (userId) => api.get(`/insights/users/${userId}/memories`),
   getUserPatterns: (userId) => api.get(`/insights/users/${userId}/patterns`),
   getUserTriggers: (userId) => api.get(`/insights/users/${userId}/triggers`),
+  getUserSchedule: (userId) => api.get(`/insights/users/${userId}/schedule`),
   cancelTrigger: (triggerId) => api.delete(`/insights/triggers/${triggerId}`),
   toggleAutoTrigger: (patternId, enabled, message) =>
     api.patch(`/insights/patterns/${patternId}/auto-trigger`, { enabled, message }),
   getStats: () => api.get('/insights/stats'),
+};
+
+export const ruleEngineAPI = {
+  // Time override
+  getTimeOverride: () => api.get('/dashboard/time-override'),
+  setTimeOverride: (time) => api.post('/dashboard/time-override', { time }),
+  clearTimeOverride: () => api.delete('/dashboard/time-override'),
+
+  // Rule engine
+  getStatus: () => api.get('/dashboard/rule-engine/status'),
+  getRules: () => api.get('/dashboard/rule-engine/rules'),
+  evaluateUser: (userId) => api.post(`/dashboard/rule-engine/evaluate/${userId}`),
+  evaluateAll: () => api.post('/dashboard/rule-engine/evaluate-all'),
+
+  // Per-user rules
+  getUserRules: (userId) => api.get(`/dashboard/rule-engine/user-rules/${userId}`),
+  createUserRule: (userId, rule) => api.post(`/dashboard/rule-engine/user-rules/${userId}`, rule),
+  updateUserRule: (userId, ruleId, rule) => api.put(`/dashboard/rule-engine/user-rules/${userId}/${ruleId}`, rule),
+  toggleUserRule: (userId, ruleId) => api.patch(`/dashboard/rule-engine/user-rules/${userId}/${ruleId}/toggle`),
+  deleteUserRule: (userId, ruleId) => api.delete(`/dashboard/rule-engine/user-rules/${userId}/${ruleId}`),
+
+  // AI rule generation
+  generateUserRules: (userId) => api.post(`/dashboard/rule-engine/generate/${userId}`),
+  generateAllRules: () => api.post('/dashboard/rule-engine/generate-all'),
 };
 
 export default api;

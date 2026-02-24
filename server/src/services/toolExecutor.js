@@ -9,6 +9,7 @@ const flowService = require('./flowService');
 const vectorService = require('./vectorService');
 const geminiService = require('./geminiService');
 const memoryService = require('./memoryService');
+const timeHelper = require('../utils/timeHelper');
 
 // Imgflip template library — generates fresh meme images via Imgflip API
 // Templates: { id, text0 (top), text1 (bottom) }
@@ -186,7 +187,7 @@ async function handleGetExamSchedule(userId, args) {
   }
 
   // Return upcoming exams (within next 14 days)
-  const now = new Date();
+  const now = timeHelper.getCurrentTime();
   const twoWeeks = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
   const upcoming = schedule.filter((e) => new Date(e.date) >= now && new Date(e.date) <= twoWeeks);
 
@@ -308,13 +309,71 @@ async function handleGetSimilarMoods(userId, args) {
 }
 
 async function handleStoreUserMemory(userId, args) {
-  const { category, key, value, confidence = 0.8 } = args;
+  const { category, key, value, confidence = 0.8, time_value, time_independent, day_of_week, recurrence, expires_at } = args;
 
   try {
     const { UserMemory } = require('../models');
-    await UserMemory.upsertMemory(userId, category, key, value, confidence, 'llm_extraction');
-    console.log(`🧠 Memory stored: [${category}] ${key} = ${value}`);
-    return { result: { stored: true, category, key, value }, responseText: null };
+
+    // ── Resolve time_value accurately using override-aware clock ──
+    let resolvedTimeValue = null;
+
+    if (time_value !== undefined && time_value !== null && time_value !== '') {
+      const raw = String(time_value).trim().toLowerCase();
+
+      // Check for "now" / "current" / empty-ish values
+      if (['now', 'current', 'abhi', 'right now', 'currently'].includes(raw)) {
+        resolvedTimeValue = timeHelper.getCurrentTime().toISOString();
+      } else {
+        // Try parsing as ISO string or date
+        const parsed = new Date(time_value);
+        if (!isNaN(parsed.getTime())) {
+          resolvedTimeValue = parsed.toISOString();
+        } else {
+          // Try parsing simple time expressions like "3pm", "3:30 PM", "15:30"
+          const timeParts = timeHelper.parseTimeString(time_value);
+          if (timeParts) {
+            // Build an IST date for today (override-aware) at that clock time
+            const ist = timeHelper.getCurrentIST();
+            ist.setUTCHours(timeParts.hour, timeParts.minute, 0, 0);
+            // Convert back from IST representation to real UTC
+            const utcMs = ist.getTime() - (5.5 * 60 * 60 * 1000);
+            resolvedTimeValue = new Date(utcMs).toISOString();
+          } else {
+            // Last resort — just store what we got
+            resolvedTimeValue = time_value;
+          }
+        }
+      }
+    }
+
+    // If fact is time-dependent but no time_value provided, fall back to "now"
+    if (!resolvedTimeValue && time_independent === false) {
+      resolvedTimeValue = timeHelper.getCurrentTime().toISOString();
+    }
+
+    // Build time options object
+    const timeOpts = {};
+    if (resolvedTimeValue) {
+      timeOpts.timeValue = resolvedTimeValue;
+    }
+    if (time_independent !== undefined) {
+      timeOpts.timeIndependent = time_independent;
+    }
+    if (day_of_week !== undefined && Array.isArray(day_of_week)) {
+      timeOpts.dayOfWeek = day_of_week;
+    }
+    if (recurrence !== undefined) {
+      timeOpts.recurrenceType = recurrence;
+    }
+    if (expires_at !== undefined && expires_at !== null) {
+      timeOpts.expiresAt = expires_at;
+    }
+
+    await UserMemory.upsertMemory(userId, category, key, value, confidence, 'llm_extraction', '', timeOpts);
+
+    const timeInfo = resolvedTimeValue ? ` (time: ${resolvedTimeValue}, recurrence: ${recurrence || 'none'})` : '';
+    console.log(`🧠 Memory stored: [${category}] ${key} = ${value}${timeInfo}`);
+    return { result: { stored: true, category, key, value, hasTime: !!resolvedTimeValue }, responseText: null };
   } catch (err) {
     console.error(`❌ Memory store failed:`, err.message);
     return { result: { stored: false, error: err.message }, responseText: null };
@@ -327,7 +386,7 @@ async function handleCreateTimeTrigger(userId, args) {
   try {
     // Validate delay_minutes — must be a positive number
     const delayMins = Math.max(1, parseFloat(delay_minutes) || 5); // min 1 minute
-    const triggerAt = new Date(Date.now() + delayMins * 60 * 1000);
+    const triggerAt = new Date(timeHelper.getCurrentTime().getTime() + delayMins * 60 * 1000);
 
     // Detect channel based on user type
     const { TimeTrigger, User } = require('../models');

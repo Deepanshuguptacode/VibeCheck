@@ -7,6 +7,7 @@
 
 const { TimeTrigger, UserTimePattern, User, Message } = require('../models');
 const { sendMessage } = require('./telegramService');
+const timeHelper = require('../utils/timeHelper');
 const log = require('../utils/logger');
 
 let ioInstance = null;
@@ -182,7 +183,7 @@ const createPatternTriggers = async () => {
       if (!pattern.userId?.isActive) continue;
 
       // Check if a trigger already exists for today at this time
-      const today = new Date();
+      const today = timeHelper.getCurrentTime();
       today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
@@ -197,7 +198,7 @@ const createPatternTriggers = async () => {
       if (existingToday) continue; // Already have one for today
 
       // Create trigger at the pattern's time
-      const triggerAt = new Date();
+      const triggerAt = timeHelper.getCurrentTime();
       // Set to IST time
       const istOffset = 5.5 * 60;
       triggerAt.setUTCHours(pattern.hourOfDay - Math.floor(istOffset / 60));
@@ -205,7 +206,7 @@ const createPatternTriggers = async () => {
       triggerAt.setSeconds(0, 0);
 
       // If the time has already passed today, skip
-      if (triggerAt < new Date()) continue;
+      if (triggerAt < timeHelper.getCurrentTime()) continue;
 
       const message = pattern.triggerMessage || getDefaultPatternMessage(pattern.patternType);
 

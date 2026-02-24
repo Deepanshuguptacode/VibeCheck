@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { insightsAPI } from '../services/api';
+import RulesTab from '../components/RulesTab';
 import {
   Brain,
   Clock,
@@ -34,6 +35,13 @@ import {
   Code2,
   Layers,
   Trash2,
+  CalendarClock,
+  CalendarDays,
+  Bot,
+  Sparkles,
+  Home,
+  CheckCircle,
+  ScrollText,
 } from 'lucide-react';
 import {
   BarChart,
@@ -388,6 +396,222 @@ function TriggerCard({ trigger, onCancel }) {
   );
 }
 
+// ── Schedule Tab ──
+function ScheduleTab({ schedule, onCancel }) {
+  const { dailyRoutine = [], upcomingEvents = [], pendingTriggers = [] } = schedule || {};
+
+  function toISTTime(dateStr) {
+    if (!dateStr) return '—';
+    return new Date(dateStr).toLocaleTimeString('en-IN', {
+      hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata',
+    });
+  }
+
+  function toISTDateTime(dateStr) {
+    if (!dateStr) return '—';
+    return new Date(dateStr).toLocaleString('en-IN', {
+      day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata',
+    });
+  }
+
+  const KEY_META = {
+    wake_time:           { label: 'Wakes Up',              Icon: Sun,           color: 'bg-amber-50 text-amber-600 border-amber-200',  dot: 'bg-amber-400' },
+    college_start_time:  { label: 'College Starts',        Icon: BookOpen,      color: 'bg-blue-50 text-blue-600 border-blue-200',     dot: 'bg-blue-400' },
+    college_return_time: { label: 'Returns from College',  Icon: Home,          color: 'bg-green-50 text-green-600 border-green-200',  dot: 'bg-green-400' },
+    sleep_time:          { label: 'Goes to Sleep',         Icon: Moon,          color: 'bg-indigo-50 text-indigo-600 border-indigo-200', dot: 'bg-indigo-400' },
+    study_time:          { label: 'Study Time',            Icon: BookOpen,      color: 'bg-purple-50 text-purple-600 border-purple-200', dot: 'bg-purple-400' },
+    next_exam_datetime:  { label: 'Exam',                  Icon: AlertTriangle, color: 'bg-red-50 text-red-600 border-red-200',        dot: 'bg-red-400' },
+    exam_end_time:       { label: 'Exam Ends',             Icon: CheckCircle,   color: 'bg-teal-50 text-teal-600 border-teal-200',     dot: 'bg-teal-400' },
+    friend_birthday:     { label: "Friend's Birthday",     Icon: Heart,         color: 'bg-pink-50 text-pink-600 border-pink-200',     dot: 'bg-pink-400' },
+    birthday:            { label: 'Birthday',              Icon: Heart,         color: 'bg-rose-50 text-rose-600 border-rose-200',     dot: 'bg-rose-400' },
+  };
+
+  const RECURRENCE_LABELS = {
+    daily: 'Every day', weekdays: 'Mon–Fri', weekends: 'Sat–Sun', weekly: 'Weekly', once: 'Once',
+  };
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    return Math.ceil((new Date(dateStr) - Date.now()) / 86400000);
+  }
+
+  function triggerSourceMeta(label) {
+    if (label === 'Rule Engine') return { cls: 'bg-indigo-100 text-indigo-700', IconC: Bot };
+    if (label === 'Pattern')     return { cls: 'bg-blue-100 text-blue-700',     IconC: Zap };
+    if (label === 'You (LLM)')   return { cls: 'bg-purple-100 text-purple-700', IconC: Sparkles };
+    return { cls: 'bg-gray-100 text-gray-600', IconC: Bell };
+  }
+
+  return (
+    <div className="space-y-6">
+
+      {/* ─── Daily Routine (recurring time-aware facts) */}
+      <div>
+        <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+          <CalendarClock className="w-4 h-4" /> Daily Routine
+          <span className="ml-auto text-xs text-gray-400 font-normal">Learned from chat · updates automatically</span>
+        </h3>
+        {dailyRoutine.length > 0 ? (
+          <div className="relative pl-7">
+            {/* vertical timeline line */}
+            <div className="absolute left-3 top-4 bottom-4 w-0.5 bg-gray-200" />
+            <div className="space-y-1">
+              {dailyRoutine.map((item) => {
+                const meta = KEY_META[item.key] || {
+                  label: item.key.replace(/_/g, ' '), Icon: Clock,
+                  color: 'bg-gray-50 text-gray-600 border-gray-200', dot: 'bg-gray-400',
+                };
+                const { Icon } = meta;
+                return (
+                  <div key={item._id || item.key} className="relative flex items-start gap-3 py-2">
+                    {/* timeline dot */}
+                    <div className={`absolute -left-4 w-2.5 h-2.5 rounded-full mt-2 ring-2 ring-white ${meta.dot}`} />
+                    <div className={`flex-shrink-0 p-1.5 rounded-lg border ${meta.color}`}>
+                      <Icon className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium text-gray-900">{meta.label}</span>
+                        <span className="font-mono text-sm font-bold text-gray-800">{toISTTime(item.timeValue)}</span>
+                        <span className="text-xs text-gray-400 italic truncate">“{item.value}”</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        {item.recurrenceType && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">
+                            🔄 {RECURRENCE_LABELS[item.recurrenceType] || item.recurrenceType}
+                          </span>
+                        )}
+                        {item.dayOfWeek?.length > 0 && (
+                          <div className="flex gap-0.5">
+                            {DAY_NAMES.map((d, i) => (
+                              <span key={i} className={`w-5 h-5 text-[9px] font-semibold rounded flex items-center justify-center ${
+                                item.dayOfWeek.includes(i) ? 'bg-indigo-500 text-white' : 'bg-gray-100 text-gray-300'
+                              }`}>{d[0]}</span>
+                            ))}
+                          </div>
+                        )}
+                        <span className="text-[10px] text-gray-400">
+                          {Math.round((item.confidence || 0.8) * 100)}% confidence
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="bg-gray-50 rounded-xl p-6 text-center">
+            <CalendarClock className="w-7 h-7 mx-auto mb-2 text-gray-300" />
+            <p className="text-sm text-gray-400">No daily routine learned yet.</p>
+            <p className="text-xs text-gray-400 mt-1">When the user mentions times — “I wake at 8am”, “college at 9”, “so raha hu” — schedule will appear here.</p>
+          </div>
+        )}
+      </div>
+
+      {/* ─── Upcoming One-time Events */}
+      {upcomingEvents.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+            <CalendarDays className="w-4 h-4" /> Upcoming Events
+          </h3>
+          <div className="space-y-2">
+            {upcomingEvents.map((item) => {
+              const meta = KEY_META[item.key] || {
+                label: item.key.replace(/_/g, ' '), Icon: Calendar,
+                color: 'bg-gray-50 text-gray-600 border-gray-200',
+              };
+              const { Icon } = meta;
+              const d = daysUntil(item.timeValue);
+              return (
+                <div key={item._id || item.key} className="bg-white rounded-xl border border-gray-200 p-3 flex items-center gap-3">
+                  <div className={`p-2 rounded-lg border ${meta.color} shrink-0`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900">
+                      {meta.label}: <span className="text-gray-700">{item.value}</span>
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">{toISTDateTime(item.timeValue)}</p>
+                  </div>
+                  {d !== null && (
+                    <span className={`text-xs font-bold px-2 py-1 rounded-full shrink-0 ${
+                      d <= 0 ? 'bg-gray-100 text-gray-400' :
+                      d <= 1 ? 'bg-red-100 text-red-600' :
+                      d <= 3 ? 'bg-amber-100 text-amber-700' :
+                      'bg-green-100 text-green-700'
+                    }`}>
+                      {d <= 0 ? 'Today/Past' : `${d}d away`}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ─── Bot's Scheduled Messages */}
+      <div>
+        <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+          <Bot className="w-4 h-4" /> Bot’s Scheduled Messages
+          {pendingTriggers.length > 0 && (
+            <span className="ml-auto text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">
+              {pendingTriggers.length} pending
+            </span>
+          )}
+        </h3>
+        {pendingTriggers.length > 0 ? (
+          <div className="space-y-2">
+            {pendingTriggers.map((trigger) => {
+              const { cls, IconC } = triggerSourceMeta(trigger.sourceLabel);
+              return (
+                <div key={trigger._id} className="bg-white rounded-xl border border-gray-200 p-3">
+                  <div className="flex items-start gap-3">
+                    <div className="p-1.5 bg-amber-50 rounded-lg shrink-0 mt-0.5">
+                      <Bell className="w-3.5 h-3.5 text-amber-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium inline-flex items-center gap-1 ${cls}`}>
+                          <IconC className="w-2.5 h-2.5" />
+                          {trigger.sourceLabel}
+                        </span>
+                        <span className="text-xs font-medium text-gray-600 capitalize">
+                          {trigger.triggerType?.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-900">{trigger.message}</p>
+                      <p className="text-xs text-gray-400 mt-1">
+                        📅 {toISTDateTime(trigger.triggerAt)}
+                      </p>
+                      {trigger.context && (
+                        <p className="text-xs text-gray-400 mt-0.5 italic">{trigger.context}</p>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => onCancel && onCancel(trigger._id)}
+                      className="p-1.5 text-gray-300 hover:text-red-500 transition-colors shrink-0"
+                      title="Cancel trigger"
+                    >
+                      <XCircle className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="bg-gray-50 rounded-xl p-4 text-center text-gray-400 text-sm">
+            No pending bot messages. Schedule is clear! 🧘
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Dashboard Tab ──
 function DashboardTab({ user }) {
   const {
@@ -627,6 +851,7 @@ function DashboardTab({ user }) {
 function UserDetailView({ userId, onBack, onDeleted }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [schedule, setSchedule] = useState(null);
   const [activeTab, setActiveTab] = useState('memories');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -634,8 +859,12 @@ function UserDetailView({ userId, onBack, onDeleted }) {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const { data: resp } = await insightsAPI.getUserInsights(userId);
-      setData(resp);
+      const [insightsResp, scheduleResp] = await Promise.all([
+        insightsAPI.getUserInsights(userId),
+        insightsAPI.getUserSchedule(userId).catch(() => ({ data: null })),
+      ]);
+      setData(insightsResp.data);
+      setSchedule(scheduleResp.data);
     } catch (err) {
       console.error('Failed to load user insights:', err);
     } finally {
@@ -807,9 +1036,11 @@ function UserDetailView({ userId, onBack, onDeleted }) {
       {/* Tab Bar */}
       <div className="flex gap-1 p-1 bg-gray-100 rounded-xl mb-6">
         {[
-          { id: 'memories', label: 'Memories', icon: Brain },
-          { id: 'dashboard', label: 'Dashboard', icon: Gauge },
-          { id: 'triggers', label: 'Patterns & Triggers', icon: Bell },
+          { id: 'memories',  label: 'Memories',   icon: Brain },
+          { id: 'rules',     label: 'Rules',      icon: ScrollText },
+          { id: 'schedule',  label: 'Schedule',   icon: CalendarClock },
+          { id: 'dashboard', label: 'Dashboard',  icon: Gauge },
+          { id: 'triggers',  label: 'Patterns',   icon: Bell },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -841,6 +1072,16 @@ function UserDetailView({ userId, onBack, onDeleted }) {
             </div>
           )}
         </div>
+      )}
+
+      {/* Tab: Rules */}
+      {activeTab === 'rules' && (
+        <RulesTab userId={userId} />
+      )}
+
+      {/* Tab: Schedule */}
+      {activeTab === 'schedule' && (
+        <ScheduleTab schedule={schedule} onCancel={handleCancelTrigger} />
       )}
 
       {/* Tab: Dashboard */}

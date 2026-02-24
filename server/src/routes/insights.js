@@ -8,6 +8,7 @@ const router = express.Router();
 const { User, UserMemory, TimeTrigger, UserTimePattern } = require('../models');
 const memoryService = require('../services/memoryService');
 const triggerService = require('../services/triggerService');
+const timeHelper = require('../utils/timeHelper');
 
 // ── Get all users with memory/pattern stats ──
 router.get('/users', async (req, res) => {
@@ -102,6 +103,69 @@ router.get('/users/:userId/triggers', async (req, res) => {
     res.json({ upcoming, history });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch triggers' });
+  }
+});
+
+// ── Get user schedule — time-aware facts + upcoming triggers ──
+router.get('/users/:userId/schedule', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    // Get all time-aware memories
+    const now = timeHelper.getCurrentTime();
+
+    const memories = await UserMemory.find({
+      userId,
+      isActive: true,
+      timeIndependent: false,
+      $or: [
+        { expiresAt: null },
+        { expiresAt: { $gte: now } },
+      ],
+    }).lean();
+
+    // Separate recurring (daily routine) from one-time events
+    const ROUTINE_RECURRENCES = ['daily', 'weekdays', 'weekends', 'weekly'];
+    const dailyRoutine = memories.filter(m => ROUTINE_RECURRENCES.includes(m.recurrenceType));
+    const upcomingEvents = memories
+      .filter(m => m.recurrenceType === 'once' || (!m.recurrenceType && m.timeValue))
+      .filter(m => !m.expiresAt || new Date(m.expiresAt) >= now)
+      .sort((a, b) => new Date(a.timeValue) - new Date(b.timeValue));
+
+    // Sort daily routine by clock hour
+    dailyRoutine.sort((a, b) => {
+      const ah = new Date(a.timeValue).getUTCHours();
+      const bh = new Date(b.timeValue).getUTCHours();
+      return ah - bh;
+    });
+
+    // Get upcoming triggers (both LLM-created and rule engine)
+    const triggers = await TimeTrigger.find({
+      userId,
+      status: 'pending',
+      triggerAt: { $gte: now },
+    })
+      .sort({ triggerAt: 1 })
+      .limit(20)
+      .lean();
+
+    // Label each trigger source for display
+    const labeledTriggers = triggers.map(t => ({
+      ...t,
+      sourceLabel: t.createdBy === 'rule_engine' ? 'Rule Engine'
+        : t.createdBy === 'pattern_engine' ? 'Pattern'
+        : t.createdBy === 'system' ? 'System'
+        : 'You (LLM)',
+    }));
+
+    res.json({
+      dailyRoutine,
+      upcomingEvents,
+      pendingTriggers: labeledTriggers,
+    });
+  } catch (error) {
+    console.error('Schedule endpoint error:', error);
+    res.status(500).json({ error: 'Failed to fetch schedule' });
   }
 });
 

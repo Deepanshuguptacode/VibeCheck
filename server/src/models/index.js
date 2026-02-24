@@ -9,6 +9,7 @@ const Admin = require('./Admin');
 const UserMemory = require('./UserMemory');
 const TimeTrigger = require('./TimeTrigger');
 const UserTimePattern = require('./UserTimePattern');
+const UserChatbotRule = require('./UserChatbotRule');
 
 module.exports = {
   User,
@@ -22,4 +23,5 @@ module.exports = {
   UserMemory,
   TimeTrigger,
   UserTimePattern,
+  UserChatbotRule,
 };
